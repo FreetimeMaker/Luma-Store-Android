@@ -26,19 +26,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,34 +60,70 @@ fun MyAppsScreen(
     openInstalledApp: (String) -> Boolean,
     canInstallPackages: () -> Boolean,
     requestInstallPermission: () -> Unit,
-    install: (StoreApp, (Int) -> Unit, () -> Unit, (Throwable) -> Unit) -> ApkInstaller.DownloadHandle
+    install:
+        (
+            StoreApp,
+            (Int) -> Unit,
+            () -> Unit,
+            (Throwable) -> Unit,
+        ) -> ApkInstaller.DownloadHandle,
 ) {
-    val allVariants = remember(repository, installedAppsRevision) {
-        repository.loadCachedApps().groupBy { it.id }
-    }
-    val installed = remember(allVariants, installedAppsRevision) {
-        allVariants.mapNotNull { (packageName, variants) ->
-            val code = installedVersionCode(packageName) ?: return@mapNotNull null
-            val app = repository.preferredVariant(packageName, variants, code) ?: return@mapNotNull null
-            InstalledStoreApp(app, code, installedVersionName(packageName))
-        }.sortedBy { it.app.name.lowercase() }
-    }
-    val updates = remember(installed) { installed.filter { it.app.versionCode > it.installedCode && !repository.isUpdateIgnored(it.app) } }
-    val ignoredUpdates = remember(installed) { installed.filter { it.app.versionCode > it.installedCode && repository.isUpdateIgnored(it.app) } }
-    val installedWithoutUpdates = remember(installed, updates) {
-        val updateIds = updates.mapTo(mutableSetOf()) { it.app.id }
-        installed.filter { it.app.id !in updateIds }
-    }
+    val allVariants =
+        remember(repository, installedAppsRevision) {
+            repository.loadCachedApps().groupBy { it.id }
+        }
+    val installed =
+        remember(allVariants, installedAppsRevision) {
+            allVariants
+                .mapNotNull { (packageName, variants) ->
+                    val code =
+                        installedVersionCode(packageName)
+                            ?: return@mapNotNull null
+                    val app =
+                        repository.preferredVariant(packageName, variants, code)
+                            ?: return@mapNotNull null
+                    InstalledStoreApp(
+                        app,
+                        code,
+                        installedVersionName(packageName),
+                    )
+                }
+                .sortedBy { it.app.name.lowercase() }
+        }
+    val updates =
+        remember(installed) {
+            installed.filter {
+                it.app.versionCode > it.installedCode &&
+                    !repository.isUpdateIgnored(it.app)
+            }
+        }
+    val ignoredUpdates =
+        remember(installed) {
+            installed.filter {
+                it.app.versionCode > it.installedCode &&
+                    repository.isUpdateIgnored(it.app)
+            }
+        }
+    val installedWithoutUpdates =
+        remember(installed, updates) {
+            val updateIds = updates.mapTo(mutableSetOf()) { it.app.id }
+            installed.filter { it.app.id !in updateIds }
+        }
 
     var selectedAppId by remember { mutableStateOf<String?>(null) }
-    var selectedSource by remember(selectedAppId) { mutableStateOf<String?>(null) }
+    var selectedSource by
+        remember(selectedAppId) { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
     var installProgress by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
-    var updateQueue by remember { mutableStateOf<List<InstalledStoreApp>>(emptyList()) }
+    var updateQueue by remember {
+        mutableStateOf<List<InstalledStoreApp>>(emptyList())
+    }
     var queueIndex by remember { mutableIntStateOf(0) }
     var queueRunning by remember { mutableStateOf(false) }
-    var activeDownload by remember { mutableStateOf<ApkInstaller.DownloadHandle?>(null) }
+    var activeDownload by remember {
+        mutableStateOf<ApkInstaller.DownloadHandle?>(null)
+    }
     var lastFailedItem by remember { mutableStateOf<InstalledStoreApp?>(null) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -115,7 +151,7 @@ fun MyAppsScreen(
                 installingId = null
                 lastFailedItem = item
                 error = it.message
-            }
+            },
         )
     }
 
@@ -154,7 +190,7 @@ fun MyAppsScreen(
                 lastFailedItem = item
                 error = it.message
                 queueRunning = false
-            }
+            },
         )
     }
 
@@ -162,53 +198,76 @@ fun MyAppsScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.my_apps)) })
-        }
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 16.dp)
+            contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             if (updates.isNotEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
                         Text(
-                            stringResource(R.string.updates_count, updates.size),
+                            stringResource(
+                                R.string.updates_count,
+                                updates.size,
+                            ),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            stringResource(R.string.updates_available_description),
+                            stringResource(
+                                R.string.updates_available_description,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { startUpdateQueue() }, enabled = !queueRunning) {
+                        TextButton(
+                            onClick = { startUpdateQueue() },
+                            enabled = !queueRunning,
+                        ) {
                             Text(stringResource(R.string.update_all))
                         }
                         Text(
                             stringResource(R.string.update_all_description),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (queueRunning) {
                             Text(
-                                stringResource(R.string.update_queue_progress, queueIndex + 1, updateQueue.size),
-                                style = MaterialTheme.typography.labelMedium
+                                stringResource(
+                                    R.string.update_queue_progress,
+                                    queueIndex + 1,
+                                    updateQueue.size,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         }
                         if (installingId != null) {
-                            TextButton(onClick = {
-                                queueRunning = false
-                                activeDownload?.cancel()
-                                activeDownload = null
-                            }) { Text(stringResource(R.string.cancel_download)) }
+                            TextButton(
+                                onClick = {
+                                    queueRunning = false
+                                    activeDownload?.cancel()
+                                    activeDownload = null
+                                },
+                            ) {
+                                Text(stringResource(R.string.cancel_download))
+                            }
                         }
                         lastFailedItem?.let { failed ->
-                            TextButton(onClick = {
-                                error = null
-                                lastFailedItem = null
-                                runAction(failed)
-                            }) { Text(stringResource(R.string.retry_download)) }
+                            TextButton(
+                                onClick = {
+                                    error = null
+                                    lastFailedItem = null
+                                    runAction(failed)
+                                },
+                            ) {
+                                Text(stringResource(R.string.retry_download))
+                            }
                         }
                         error?.let {
                             Spacer(Modifier.height(8.dp))
@@ -225,28 +284,41 @@ fun MyAppsScreen(
                         actionLabel = stringResource(R.string.update),
                         onClick = { selectedAppId = item.app.id },
                         onAction = { runAction(item) },
-                        changelog = item.app.versionChangelog
+                        changelog = item.app.versionChangelog,
                     )
-                    HorizontalDivider(modifier = Modifier.padding(start = 92.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 92.dp),
+                    )
                 }
                 if (ignoredUpdates.isNotEmpty()) {
                     item {
                         Text(
-                            stringResource(R.string.ignored_updates_count, ignoredUpdates.size),
+                            stringResource(
+                                R.string.ignored_updates_count,
+                                ignoredUpdates.size,
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            modifier =
+                                Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 12.dp,
+                                ),
                         )
                     }
-                    items(ignoredUpdates, key = { "ignored:" + it.app.id }) { item ->
+                    items(ignoredUpdates, key = { "ignored:" + it.app.id }) {
+                        item ->
                         MyAppRow(
                             item = item,
                             installing = false,
                             progress = 0,
-                            actionLabel = stringResource(R.string.restore_update),
+                            actionLabel =
+                                stringResource(R.string.restore_update),
                             onClick = { selectedAppId = item.app.id },
-                            onAction = { repository.clearIgnoredVersion(item.app.id) },
-                            changelog = item.app.versionChangelog
+                            onAction = {
+                                repository.clearIgnoredVersion(item.app.id)
+                            },
+                            changelog = item.app.versionChangelog,
                         )
                     }
                 }
@@ -255,14 +327,26 @@ fun MyAppsScreen(
                         stringResource(R.string.installed_apps),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                        modifier =
+                            Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 16.dp,
+                            ),
                     )
                 }
             }
 
             if (updates.isEmpty() && error != null) {
                 item {
-                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(
+                        error.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier =
+                            Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 8.dp,
+                            ),
+                    )
                 }
             }
 
@@ -271,7 +355,7 @@ fun MyAppsScreen(
                     Text(
                         stringResource(R.string.no_installed_apps),
                         modifier = Modifier.padding(24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
@@ -281,37 +365,55 @@ fun MyAppsScreen(
                             stringResource(R.string.installed_apps),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                            modifier =
+                                Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 16.dp,
+                                ),
                         )
                     }
                 }
-                items(installedWithoutUpdates, key = { "installed:${it.app.id}" }) { item ->
+                items(
+                    installedWithoutUpdates,
+                    key = { "installed:${it.app.id}" },
+                ) { item ->
                     MyAppRow(
                         item = item,
                         installing = installingId == item.app.id,
                         progress = installProgress,
                         actionLabel = stringResource(R.string.open),
                         onClick = { selectedAppId = item.app.id },
-                        onAction = { runAction(item) }
+                        onAction = { runAction(item) },
                     )
-                    HorizontalDivider(modifier = Modifier.padding(start = 92.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 92.dp),
+                    )
                 }
             }
         }
     }
 
-    val variants = selectedAppId?.let { allVariants[it] }.orEmpty().sortedBy { it.sourceName }
+    val variants =
+        selectedAppId
+            ?.let { allVariants[it] }
+            .orEmpty()
+            .sortedBy { it.sourceName }
     val selectedInstalledCode = selectedAppId?.let(installedVersionCode)
-    val selectedApp = variants.firstOrNull { it.sourceName == selectedSource }
-        ?: selectedAppId?.let { repository.preferredVariant(it, variants, selectedInstalledCode) }
+    val selectedApp =
+        variants.firstOrNull { it.sourceName == selectedSource }
+            ?: selectedAppId?.let {
+                repository.preferredVariant(it, variants, selectedInstalledCode)
+            }
 
     if (selectedApp != null) {
         val installedCode = installedVersionCode(selectedApp.id)
-        val actionLabel = when {
-            installedCode == null -> stringResource(R.string.install)
-            selectedApp.versionCode > installedCode -> stringResource(R.string.update)
-            else -> stringResource(R.string.open)
-        }
+        val actionLabel =
+            when {
+                installedCode == null -> stringResource(R.string.install)
+                selectedApp.versionCode > installedCode ->
+                    stringResource(R.string.update)
+                else -> stringResource(R.string.open)
+            }
         val installing = installingId == selectedApp.id
 
         AppDetailsScreen(
@@ -323,7 +425,10 @@ fun MyAppsScreen(
             progress = installProgress,
             onBack = { selectedAppId = null },
             onAction = {
-                if (installedCode != null && selectedApp.versionCode <= installedCode) {
+                if (
+                    installedCode != null &&
+                        selectedApp.versionCode <= installedCode
+                ) {
                     openInstalledApp(selectedApp.id)
                 } else if (!canInstallPackages()) {
                     requestInstallPermission()
@@ -341,7 +446,7 @@ fun MyAppsScreen(
                         {
                             installingId = null
                             error = it.message
-                        }
+                        },
                     )
                 }
             },
@@ -350,24 +455,36 @@ fun MyAppsScreen(
                 repository.rememberPreferredSource(it)
             },
             onScreenshotSelected = {},
-                dataSaver = repository.dataSaverEnabled(),
+            dataSaver = repository.dataSaverEnabled(),
             onOpenUri = { uri -> runCatching { uriHandler.openUri(uri) } },
-                onShare = { shared ->
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            onShare = { shared ->
+                val shareIntent =
+                    Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_SUBJECT, shared.name)
-                        putExtra(Intent.EXTRA_TEXT, "https://luma.free-time.me/" + android.net.Uri.encode(shared.id))
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "https://luma.free-time.me/" +
+                                android.net.Uri.encode(shared.id),
+                        )
                     }
-                    context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share)))
-                },
+                context.startActivity(
+                    Intent.createChooser(
+                        shareIntent,
+                        context.getString(R.string.share),
+                    ),
+                )
+            },
             isUpdateIgnored = repository.isUpdateIgnored(selectedApp),
             onIgnoreUpdateToggle = {
-                if (repository.isUpdateIgnored(selectedApp)) repository.clearIgnoredVersion(selectedApp.id) else repository.ignoreVersion(selectedApp)
+                if (repository.isUpdateIgnored(selectedApp))
+                    repository.clearIgnoredVersion(selectedApp.id)
+                else repository.ignoreVersion(selectedApp)
             },
             signatureConflict = repository.signatureConflict(variants),
             verifiedMetadata = repository.verifiedMetadata(selectedApp),
             similarApps = repository.similarApps(selectedApp),
-            onSimilarAppSelected = { selectedAppId = it.id }
+            onSimilarAppSelected = { selectedAppId = it.id },
         )
     }
 }
@@ -380,15 +497,15 @@ private fun MyAppRow(
     actionLabel: String,
     onClick: () -> Unit,
     onAction: () -> Unit,
-    changelog: String? = null
+    changelog: String? = null,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        color = Color.Transparent
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Color.Transparent,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FallbackAppIcon(item.app, 60)
                 Spacer(Modifier.width(16.dp))
@@ -398,36 +515,55 @@ private fun MyAppRow(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         stringResource(
                             R.string.installed_and_available_version,
                             item.installedName ?: item.installedCode.toString(),
-                            item.app.version
+                            item.app.version,
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 TextButton(
                     onClick = onAction,
-                    enabled = !installing
+                    enabled = !installing,
                 ) {
-                    Text(if (installing) stringResource(R.string.install_progress, progress) else actionLabel)
+                    Text(
+                        if (installing)
+                            stringResource(R.string.install_progress, progress)
+                        else actionLabel,
+                    )
                 }
             }
-            changelog?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
+            changelog
+                ?.takeIf { it.isNotBlank() }
+                ?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(R.string.whats_new),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             if (installing) {
                 Spacer(Modifier.height(6.dp))
                 if (progress > 0) {
-                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
@@ -439,17 +575,19 @@ private fun MyAppRow(
 private data class InstalledStoreApp(
     val app: StoreApp,
     val installedCode: Long,
-    val installedName: String?
+    val installedName: String?,
 )
-
 
 @Composable
 private fun FallbackAppIcon(app: StoreApp, size: Int, index: Int = 0) {
     val candidates = app.iconUrls.ifEmpty { listOfNotNull(app.iconUrl) }
     if (index >= candidates.size) {
         Box(
-            modifier = Modifier.size(size.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier.size(size.dp)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
             Text(app.name.take(1).uppercase(), fontWeight = FontWeight.Bold)
         }
@@ -462,6 +600,6 @@ private fun FallbackAppIcon(app: StoreApp, size: Int, index: Int = 0) {
         modifier = Modifier.size(size.dp).clip(MaterialTheme.shapes.large),
         loading = { SubcomposeAsyncImageContent() },
         success = { SubcomposeAsyncImageContent() },
-        error = { FallbackAppIcon(app, size, index + 1) }
+        error = { FallbackAppIcon(app, size, index + 1) },
     )
 }

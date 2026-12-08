@@ -21,23 +21,36 @@ internal class DeveloperFundingDraft(initial: DeveloperFundingSettings?) {
     var donate by mutableStateOf(initial?.donateUrl.orEmpty())
     var liberapay by mutableStateOf(initial?.liberapay.orEmpty())
     var collective by mutableStateOf(initial?.opencollective.orEmpty())
-    var crypto by mutableStateOf(initial?.cryptoAddresses.orEmpty().mapValues {
-        it.value.jsonPrimitive.contentOrNull.orEmpty()
-    })
+    var crypto by
+        mutableStateOf(
+            initial?.cryptoAddresses.orEmpty().mapValues {
+                it.value.jsonPrimitive.contentOrNull.orEmpty()
+            },
+        )
     var saving by mutableStateOf(false)
         internal set
+
     var error by mutableStateOf<Int?>(null)
         internal set
+
     var errorDetails by mutableStateOf<String?>(null)
         internal set
+
     var saved by mutableStateOf(false)
         internal set
 
-    internal fun normalizedFields() = listOf(donate, liberapay, collective).map(String::trim)
-    internal fun normalizedCrypto() = crypto.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+    internal fun normalizedFields() =
+        listOf(donate, liberapay, collective).map(String::trim)
+
+    internal fun normalizedCrypto() =
+        crypto.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+
     private var baselineFields = normalizedFields()
     private var baselineCrypto = normalizedCrypto()
-    val dirty: Boolean get() = normalizedFields() != baselineFields || normalizedCrypto() != baselineCrypto
+    val dirty: Boolean
+        get() =
+            normalizedFields() != baselineFields ||
+                normalizedCrypto() != baselineCrypto
 
     internal fun committed() {
         baselineFields = normalizedFields()
@@ -56,15 +69,26 @@ internal class DeveloperFundingDraft(initial: DeveloperFundingSettings?) {
     }
 }
 
-/** Activity lifetime: rotation must not cancel a write or retain a composition callback. */
+/**
+ * Activity lifetime: rotation must not cancel a write or retain a composition
+ * callback.
+ */
 internal class DeveloperFundingEditorState : ViewModel() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val drafts = mutableMapOf<String, DeveloperFundingDraft>()
 
-    fun draft(userId: String, initial: DeveloperFundingSettings?): DeveloperFundingDraft =
+    fun draft(
+        userId: String,
+        initial: DeveloperFundingSettings?,
+    ): DeveloperFundingDraft =
         drafts.getOrPut(userId) { DeveloperFundingDraft(initial) }
 
-    fun save(userId: String, repository: DeveloperRepository, session: DeveloperSession) {
+    fun save(
+        userId: String,
+        repository: DeveloperRepository,
+        session: DeveloperSession,
+    ) {
         require(session.userId == userId)
         val draft = drafts[userId] ?: return
         if (draft.saving || draft.saved || !draft.dirty) return
@@ -75,12 +99,22 @@ internal class DeveloperFundingEditorState : ViewModel() {
         draft.errorDetails = null
         scope.launch {
             try {
-                repository.saveFunding(session, fields[0], fields[1], fields[2], crypto)
+                repository.saveFunding(
+                    session,
+                    fields[0],
+                    fields[1],
+                    fields[2],
+                    crypto,
+                )
                 draft.committed()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                draft.error = developerFailureMessage(failure, R.string.funding_save_failed)
+                draft.error =
+                    developerFailureMessage(
+                        failure,
+                        R.string.funding_save_failed,
+                    )
                 draft.errorDetails = developerFailureDetails(failure)
             } finally {
                 draft.saving = false

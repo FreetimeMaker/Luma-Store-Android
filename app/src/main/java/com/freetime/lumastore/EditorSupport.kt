@@ -28,16 +28,20 @@ class EditorNavigationGuard {
     }
 }
 
-val LocalEditorNavigationGuard = staticCompositionLocalOf<EditorNavigationGuard?> { null }
+val LocalEditorNavigationGuard =
+    staticCompositionLocalOf<EditorNavigationGuard?> { null }
 
-/** One exit path for toolbar back, system back and the shell's tab/rail navigation. */
+/**
+ * One exit path for toolbar back, system back and the shell's tab/rail
+ * navigation.
+ */
 @Composable
 fun rememberEditorBackAction(
     dirty: Boolean,
     busy: Boolean,
     active: Boolean,
     onDiscard: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ): () -> Unit {
     val guard = LocalEditorNavigationGuard.current
     val currentDirty by rememberUpdatedState(dirty)
@@ -58,7 +62,8 @@ fun rememberEditorBackAction(
     DisposableEffect(guard, active) {
         if (active) guard?.interceptor = request
         onDispose {
-            if (guard != null && guard.interceptor === request) guard.interceptor = null
+            if (guard != null && guard.interceptor === request)
+                guard.interceptor = null
         }
     }
     BackHandler(enabled = active) { request { back() } }
@@ -68,49 +73,83 @@ fun rememberEditorBackAction(
             title = { Text(stringResource(R.string.editor_discard_title)) },
             text = { Text(stringResource(R.string.editor_discard_message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    val destination = pending
-                    pending = null
-                    discard()
-                    destination?.invoke()
-                }) { Text(stringResource(R.string.editor_discard)) }
+                TextButton(
+                    onClick = {
+                        val destination = pending
+                        pending = null
+                        discard()
+                        destination?.invoke()
+                    },
+                ) {
+                    Text(stringResource(R.string.editor_discard))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pending = null }) { Text(stringResource(R.string.editor_keep_editing)) }
-            }
+                TextButton(onClick = { pending = null }) {
+                    Text(stringResource(R.string.editor_keep_editing))
+                }
+            },
         )
     }
     if (showBusy && active) {
         AlertDialog(
             onDismissRequest = { showBusy = false },
             text = { Text(stringResource(R.string.editor_wait_for_save)) },
-            confirmButton = { TextButton(onClick = { showBusy = false }) { Text(stringResource(android.R.string.ok)) } }
+            confirmButton = {
+                TextButton(onClick = { showBusy = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
         )
     }
     return { request { back() } }
 }
 
-fun developerFailureMessage(failure: Throwable, fallback: Int): Int = when (classifyDeveloperFailure(failure)) {
-    DeveloperFailureKind.SESSION_EXPIRED -> R.string.developer_error_session
-    DeveloperFailureKind.ACCESS_DENIED -> R.string.developer_error_access
-    DeveloperFailureKind.BUCKET_MISSING -> R.string.developer_error_bucket
-    DeveloperFailureKind.IMAGE_FORMAT -> R.string.developer_error_format
-    DeveloperFailureKind.IMAGE_TOO_LARGE -> R.string.developer_error_size
-    DeveloperFailureKind.NETWORK -> R.string.developer_error_network
-    DeveloperFailureKind.UNKNOWN -> fallback
-}
+fun developerFailureMessage(failure: Throwable, fallback: Int): Int =
+    when (classifyDeveloperFailure(failure)) {
+        DeveloperFailureKind.SESSION_EXPIRED -> R.string.developer_error_session
+        DeveloperFailureKind.ACCESS_DENIED -> R.string.developer_error_access
+        DeveloperFailureKind.BUCKET_MISSING -> R.string.developer_error_bucket
+        DeveloperFailureKind.IMAGE_FORMAT -> R.string.developer_error_format
+        DeveloperFailureKind.IMAGE_TOO_LARGE -> R.string.developer_error_size
+        DeveloperFailureKind.NETWORK -> R.string.developer_error_network
+        DeveloperFailureKind.UNKNOWN -> fallback
+    }
 
 @Composable
-fun DeveloperAvatar(model: Any?, name: String, size: Dp, modifier: Modifier = Modifier) {
-    val initials = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
+fun DeveloperAvatar(
+    model: Any?,
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val initials =
+        name
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .take(2)
+            .joinToString("") { it.take(1).uppercase() }
+            .ifBlank { "?" }
     Box(
-        modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(initials, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(
+            initials,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
         if (model != null && model != "") {
-            AsyncImage(model = model, contentDescription = name, modifier = Modifier.size(size), contentScale = ContentScale.Crop)
+            AsyncImage(
+                model = model,
+                contentDescription = name,
+                modifier = Modifier.size(size),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }

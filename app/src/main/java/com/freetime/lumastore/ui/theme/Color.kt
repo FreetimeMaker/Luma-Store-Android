@@ -2,7 +2,8 @@ package com.freetime.lumastore.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// F-Droid-inspired palette: blue for primary actions, green for open-source accents.
+// F-Droid-inspired palette: blue for primary actions, green for open-source
+// accents.
 val LumaBlueLight = Color(0xFF8DCDFF)
 val LumaBlue = Color(0xFF0B6FA4)
 val LumaBlueDark = Color(0xFF00506F)

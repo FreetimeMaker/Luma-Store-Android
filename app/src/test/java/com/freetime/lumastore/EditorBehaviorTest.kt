@@ -7,13 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorBehaviorTest {
-    @Test fun cleanNavigationRunsExactlyOnce() {
+    @Test
+    fun cleanNavigationRunsExactlyOnce() {
         var calls = 0
         EditorNavigationGuard().request { calls++ }
         assertEquals(1, calls)
     }
 
-    @Test fun guardedNavigationWaitsForExplicitConfirmation() {
+    @Test
+    fun guardedNavigationWaitsForExplicitConfirmation() {
         val guard = EditorNavigationGuard()
         var calls = 0
         var pending: (() -> Unit)? = null
@@ -24,10 +26,13 @@ class EditorBehaviorTest {
         assertEquals(1, calls)
     }
 
-    @Test fun cancelledNavigationDoesNotLeave() {
+    @Test
+    fun cancelledNavigationDoesNotLeave() {
         val guard = EditorNavigationGuard()
         var calls = 0
-        guard.interceptor = { /* Keep editing: do not invoke the destination. */ }
+        guard.interceptor = {
+            /* Keep editing: do not invoke the destination. */
+        }
         guard.request { calls++ }
         assertEquals(0, calls)
         guard.interceptor = null
@@ -35,11 +40,22 @@ class EditorBehaviorTest {
         assertEquals(1, calls)
     }
 
-    @Test fun fundingDirtyComparisonMatchesStorageNormalization() {
-        val draft = DeveloperFundingDraft(DeveloperFundingSettings(
-            developerId = "owner", donateUrl = "https://example.test/donate", opencollective = "collective",
-            cryptoAddresses = JsonObject(mapOf("custom::Network" to JsonPrimitive("address")))
-        ))
+    @Test
+    fun fundingDirtyComparisonMatchesStorageNormalization() {
+        val draft =
+            DeveloperFundingDraft(
+                DeveloperFundingSettings(
+                    developerId = "owner",
+                    donateUrl = "https://example.test/donate",
+                    opencollective = "collective",
+                    cryptoAddresses =
+                        JsonObject(
+                            mapOf(
+                                "custom::Network" to JsonPrimitive("address"),
+                            ),
+                        ),
+                ),
+            )
         assertFalse(draft.dirty)
         draft.donate = "  https://example.test/donate  "
         draft.crypto = draft.crypto + ("empty::Network" to "   ")
@@ -52,13 +68,17 @@ class EditorBehaviorTest {
         assertEquals("address", draft.crypto["custom::Network"])
     }
 
-    @Test fun fundingCommitUpdatesBaselineAndRetainsUnknownWallets() {
+    @Test
+    fun fundingCommitUpdatesBaselineAndRetainsUnknownWallets() {
         val draft = DeveloperFundingDraft(null)
         draft.crypto = mapOf("new-token::New Network" to " wallet ")
         assertTrue(draft.dirty)
         draft.committed()
         assertTrue(draft.saved)
         assertFalse(draft.dirty)
-        assertEquals(mapOf("new-token::New Network" to "wallet"), draft.normalizedCrypto())
+        assertEquals(
+            mapOf("new-token::New Network" to "wallet"),
+            draft.normalizedCrypto(),
+        )
     }
 }

@@ -15,20 +15,34 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     components {
-        listOf("Core", "Design", "Browser", "Donations", "FreetimeWarn", "Notifications").forEach { module ->
-            withModule("com.github.FreetimeMaker.Freetime-Core:$module") {
-                if (id.version == "4.0.2") {
-                    listOf("androidApiElements-published", "androidRuntimeElements-published").forEach { variant ->
-                        withVariant(variant) {
-                            withFiles {
-                                removeAllFiles()
-                                addFile("$module-${id.version}-android.aar")
+        listOf(
+                "Core",
+                "Design",
+                "Browser",
+                "Donations",
+                "FreetimeWarn",
+                "Notifications",
+            )
+            .forEach { module ->
+                withModule("com.github.FreetimeMaker.Freetime-Core:$module") {
+                    if (id.version == "4.2.0") {
+                        listOf(
+                                "androidApiElements-published",
+                                "androidRuntimeElements-published",
+                            )
+                            .forEach { variant ->
+                                withVariant(variant) {
+                                    withFiles {
+                                        removeAllFiles()
+                                        addFile(
+                                            "$module-${id.version}-android.aar",
+                                        )
+                                    }
+                                }
                             }
-                        }
                     }
                 }
             }
-        }
     }
     repositories {
         google()
@@ -41,4 +55,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Luma Store"
+
 include(":app")

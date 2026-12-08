@@ -29,7 +29,7 @@ cd /work
 
 # Test the checked-out commit (including PR merge commits), not the latest published release.
 # No Binaries field: pre-release CI cannot compare against an already published APK.
-python3 - <<'PY'
+python3 - << 'PY'
 import json
 from pathlib import Path
 import re
