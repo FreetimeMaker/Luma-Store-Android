@@ -73,19 +73,10 @@ object LumaStoreApi {
     private const val BASE_URL = "https://api.free-time.me/v2/lumastore"
 
     suspend fun appDetails(identifier: String): JSONObject =
-        withStoreReadFallback(
-            primary = { request("GET", "/apps/${encode(identifier)}") },
-            fallback = { loadSupabaseAppDetails(identifier) },
-        )
+        request("GET", "/apps/${encode(identifier)}")
 
     suspend fun developerProfile(identifier: String): PublicDeveloperProfile {
-        val json =
-            withStoreReadFallback(
-                primary = {
-                    request("GET", "/developers/" + encode(identifier))
-                },
-                fallback = { loadSupabaseDeveloperProfile(identifier) },
-            )
+        val json = request("GET", "/developers/" + encode(identifier))
         val rows = json.optJSONArray("apps") ?: JSONArray()
         val apps = buildList {
             for (index in 0 until rows.length()) {
@@ -157,13 +148,7 @@ object LumaStoreApi {
     }
 
     suspend fun ratings(identifier: String): AppRatingSummary {
-        val json =
-            withStoreReadFallback(
-                primary = {
-                    request("GET", "/apps/${encode(identifier)}/ratings")
-                },
-                fallback = { loadSupabaseRatingSummary(identifier) },
-            )
+        val json = request("GET", "/apps/${encode(identifier)}/ratings")
         return AppRatingSummary(
             json.optDouble("average", 0.0),
             json.optInt("count", 0),
@@ -175,14 +160,9 @@ object LumaStoreApi {
         sort: String = "newest",
     ): List<PublicAppReview> {
         val array =
-            withStoreReadFallback(
-                primary = {
-                    requestArray(
-                        "GET",
-                        "/apps/${encode(identifier)}/reviews?sort=${encode(sort)}",
-                    )
-                },
-                fallback = { loadSupabasePublicReviews(identifier, sort) },
+            requestArray(
+                "GET",
+                "/apps/${encode(identifier)}/reviews?sort=${encode(sort)}",
             )
         return buildList {
             for (index in 0 until array.length()) {
@@ -205,15 +185,10 @@ object LumaStoreApi {
 
     suspend fun myRating(identifier: String): MyAppRating {
         val json =
-            withStoreReadFallback(
-                primary = {
-                    request(
-                        "GET",
-                        "/apps/${encode(identifier)}/rating/me",
-                        authenticated = true,
-                    )
-                },
-                fallback = { loadSupabaseMyRating(identifier) },
+            request(
+                "GET",
+                "/apps/${encode(identifier)}/rating/me",
+                authenticated = true,
             )
         return MyAppRating(
             if (json.isNull("rating")) null else json.optInt("rating"),
@@ -233,21 +208,12 @@ object LumaStoreApi {
                 .put("rating", rating)
                 .put("review_text", review)
                 .toString()
-        // Retrying an ambiguous PUT is safe: both paths upsert the same
-        // rating/review.
         val json =
-            withStoreReadFallback(
-                primary = {
-                    request(
-                        "PUT",
-                        "/apps/${encode(identifier)}/rating/me",
-                        body,
-                        authenticated = true,
-                    )
-                },
-                fallback = {
-                    saveSupabaseStoreRating(identifier, rating, review)
-                },
+            request(
+                "PUT",
+                "/apps/${encode(identifier)}/rating/me",
+                body,
+                authenticated = true,
             )
         return MyAppRating(
             json.optInt("rating"),
@@ -257,13 +223,7 @@ object LumaStoreApi {
     }
 
     suspend fun myRatings(): List<AccountRating> {
-        val array =
-            withStoreReadFallback(
-                primary = {
-                    requestArray("GET", "/ratings/me", authenticated = true)
-                },
-                fallback = { loadSupabaseMyRatings() },
-            )
+        val array = requestArray("GET", "/ratings/me", authenticated = true)
         return buildList {
             for (index in 0 until array.length()) {
                 val row = array.optJSONObject(index) ?: continue
@@ -286,57 +246,32 @@ object LumaStoreApi {
     }
 
     suspend fun isFavorite(identifier: String): Boolean =
-        withStoreReadFallback(
-                primary = {
-                    request(
-                        "GET",
-                        "/apps/${encode(identifier)}/favorite/me",
-                        authenticated = true,
-                    )
-                },
-                fallback = { loadSupabaseFavorite(identifier) },
+        request(
+                "GET",
+                "/apps/${encode(identifier)}/favorite/me",
+                authenticated = true,
             )
             .optBoolean("favorite", false)
 
     suspend fun addFavorite(identifier: String) {
-        withStoreReadFallback(
-            primary = {
-                request(
-                    "PUT",
-                    "/apps/${encode(identifier)}/favorite/me",
-                    authenticated = true,
-                )
-                Unit
-            },
-            fallback = { writeSupabaseStoreFavorite(identifier, saved = true) },
+        request(
+            "PUT",
+            "/apps/${encode(identifier)}/favorite/me",
+            authenticated = true,
         )
     }
 
     suspend fun removeFavorite(identifier: String) {
-        withStoreReadFallback(
-            primary = {
-                request(
-                    "DELETE",
-                    "/apps/${encode(identifier)}/favorite/me",
-                    authenticated = true,
-                    allowEmpty = true,
-                )
-                Unit
-            },
-            fallback = {
-                writeSupabaseStoreFavorite(identifier, saved = false)
-            },
+        request(
+            "DELETE",
+            "/apps/${encode(identifier)}/favorite/me",
+            authenticated = true,
+            allowEmpty = true,
         )
     }
 
     suspend fun myFavorites(): List<FavoriteApp> {
-        val array =
-            withStoreReadFallback(
-                primary = {
-                    requestArray("GET", "/favorites/me", authenticated = true)
-                },
-                fallback = { loadSupabaseFavorites() },
-            )
+        val array = requestArray("GET", "/favorites/me", authenticated = true)
         return buildList {
             for (index in 0 until array.length()) {
                 val row = array.optJSONObject(index) ?: continue
@@ -366,19 +301,11 @@ object LumaStoreApi {
     }
 
     suspend fun deleteMyRating(identifier: String) {
-        withStoreReadFallback(
-            primary = {
-                request(
-                    "DELETE",
-                    "/apps/${encode(identifier)}/rating/me",
-                    authenticated = true,
-                    allowEmpty = true,
-                )
-                Unit
-            },
-            fallback = {
-                deleteSupabaseStoreEntry(identifier, "store_app_ratings")
-            },
+        request(
+            "DELETE",
+            "/apps/${encode(identifier)}/rating/me",
+            authenticated = true,
+            allowEmpty = true,
         )
     }
 
@@ -412,7 +339,7 @@ object LumaStoreApi {
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                if (code !in 200..299) throw apiFailure(connection, code, text)
+                if (code !in 200..299) throw apiFailure(code, text)
                 JSONArray(text)
             } finally {
                 connection.disconnect()
@@ -465,7 +392,7 @@ object LumaStoreApi {
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                if (code !in 200..299) throw apiFailure(connection, code, text)
+                if (code !in 200..299) throw apiFailure(code, text)
                 if (text.isBlank() && allowEmpty) JSONObject()
                 else JSONObject(text)
             } finally {
@@ -473,25 +400,30 @@ object LumaStoreApi {
             }
         }
 
-    private fun apiFailure(
-        connection: HttpURLConnection,
-        code: Int,
-        text: String,
-    ): LumaApiHttpException {
+    private fun apiFailure(code: Int, text: String): IllegalStateException {
         val message = runCatching {
             JSONObject(text).optString("message")
         }
             .getOrNull()
-        return lumaApiHttpFailure(
-            code,
-            text,
+        return IllegalStateException(
             message?.takeIf { it.isNotBlank() }
                 ?: "Luma Store API request failed ($code)",
-            hostingError = connection.getHeaderField("X-Vercel-Error"),
         )
     }
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
             .replace("+", "%20")
+}
+
+internal fun normalizedStoreReview(rating: Int, review: String?): String {
+    require(rating in 1..5) { "rating must be an integer from 1 to 5" }
+    return review
+        .orEmpty()
+        .trim { it.isWhitespace() || it == '\uFEFF' }
+        .also {
+            require(it.length <= 2000) {
+                "review_text must be 2000 characters or fewer"
+            }
+        }
 }

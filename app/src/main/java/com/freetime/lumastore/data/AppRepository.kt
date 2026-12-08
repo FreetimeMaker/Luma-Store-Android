@@ -120,7 +120,7 @@ class AppRepository(context: Context) {
             ),
             AppSource(
                 appContext.getString(R.string.source_luma_store),
-                "https://api.free-time.me/v2/lumastore/apps?platform=android",
+                "https://repo.free-time.me/luma-store/catalog-android.json",
                 SourceType.LUMA_API,
             ),
         )
@@ -1471,23 +1471,13 @@ class AppRepository(context: Context) {
     }
 
     private fun loadLumaApiSource(source: AppSource): List<StoreApp> {
-        // This repository exposes a blocking loader; bridge only the Supabase
-        // fallback.
+        val raw = httpGet(source.indexUrl).trim()
         val apps =
-            kotlinx.coroutines.runBlocking {
-                withStoreReadFallback(
-                    primary = {
-                        val raw = httpGet(source.indexUrl).trim()
-                        when {
-                            raw.startsWith("[") -> JSONArray(raw)
-                            raw.startsWith("{") ->
-                                JSONObject(raw).optJSONArray("apps")
-                                    ?: JSONArray()
-                            else -> JSONArray()
-                        }
-                    },
-                    fallback = { loadSupabaseStoreApps() },
-                )
+            when {
+                raw.startsWith("[") -> JSONArray(raw)
+                raw.startsWith("{") ->
+                    JSONObject(raw).optJSONArray("apps") ?: JSONArray()
+                else -> JSONArray()
             }
 
         return buildList {
@@ -1893,20 +1883,12 @@ class AppRepository(context: Context) {
         return try {
             val code = connection.responseCode
             if (code !in 200..299) {
-                val responseBody =
-                    connection.errorStream
-                        ?.bufferedReader()
-                        ?.use { it.readText() }
-                        .orEmpty()
-                throw lumaApiHttpFailure(
-                    code,
-                    responseBody,
+                throw IllegalStateException(
                     appContext.getString(
                         R.string.http_request_failed,
                         code,
                         url,
                     ),
-                    hostingError = connection.getHeaderField("X-Vercel-Error"),
                 )
             }
             connection.inputStream.bufferedReader().use { it.readText() }
