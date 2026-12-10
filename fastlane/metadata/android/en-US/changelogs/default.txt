@@ -1,5 +1,5 @@
-• Fixed data loading when API hosting is disabled (HTTP 402)
-• Load catalogue, app details and developer profiles through Supabase during API outages
-• Load ratings, reviews and favourites through Supabase when the API is unavailable
-• Preserve authentication and validation checks for fallback operations
-• Preserve search, update badges and unsaved-change protection
+• Load the Luma Store catalogue from a JSON feed and keep the local catalogue cache.
+• Use the HTTP API for app details, reviews, ratings and favourites without a direct Supabase fallback. Sign-in and the developer dashboard still use Supabase.
+• View download analytics for all your published apps, even those without a linked submission.
+• View existing app submissions without editing their metadata or platform files.
+• Update Freetime Core to 4.2.0 and refresh German translations.
