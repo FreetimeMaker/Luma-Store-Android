@@ -2,7 +2,6 @@
 # Run only inside a disposable F-Droid buildserver container: --on-server removes sudo.
 set -euo pipefail
 
-exec > >(tee /output/build.log) 2>&1
 source /etc/profile.d/bsenv.sh
 
 export fdroidserver=/opt/luma-store-fdroidserver
@@ -28,7 +27,7 @@ mkdir -p /work/metadata /work/build /work/logs /work/repo /work/tmp /work/unsign
 cd /work
 
 # Test the checked-out commit (including PR merge commits), not the latest published release.
-# No Binaries field: pre-release CI cannot compare against an already published APK.
+# No Binaries URL: CI supplies the unpublished signed reference as a read-only mount.
 python3 - << 'PY'
 import json
 from pathlib import Path
@@ -52,6 +51,12 @@ metadata = {
         'commit': commit,
         'subdir': 'app',
         'gradle': ['yes'],
+        # Match the publisher's Build Tools 35.0.0 zipalign recipe before comparison.
+        'postbuild': [
+            '"$$SDK$$/build-tools/35.0.0/zipalign" -f -P 16 4 "$$OUT$$" "$$OUT$$.aligned"',
+            'mv "$$OUT$$.aligned" "$$OUT$$"',
+            '"$$SDK$$/build-tools/35.0.0/zipalign" -c -P 16 4 "$$OUT$$"',
+        ],
     }],
 }
 Path('metadata/com.freetime.lumastore.yml').write_text(json.dumps(metadata, indent=2) + '\n')
@@ -69,8 +74,8 @@ trap collect_results EXIT
 
 chown -R vagrant:vagrant /work "$fdroidserver"
 run_as_builder() {
-    # sudo's secure_path overrides PATH even with --preserve-env.
-    sudo --user vagrant env \
+    # --on-server purges sudo before building; runuser also works after the build.
+    runuser --user vagrant -- env \
         HOME=/home/vagrant \
         PATH="$PATH" \
         PYTHONPATH="$PYTHONPATH" \
@@ -90,3 +95,38 @@ run_as_builder /usr/bin/python3 "$fdroidserver/fdroid" \
 run_as_builder /usr/bin/python3 "$fdroidserver/fdroid" \
     build --verbose --on-server --stop --test --refresh-scanner --scan-binary --no-tarball \
     com.freetime.lumastore
+
+run_as_builder /usr/bin/python3 - << 'PY'
+import json
+import logging
+import os
+from pathlib import Path
+import tempfile
+
+from fdroidserver import common
+
+logging.basicConfig(level=logging.INFO)
+app_id = 'com.freetime.lumastore'
+recipe = json.loads(Path(f'metadata/{app_id}.yml').read_text())
+code = recipe['Builds'][0]['versionCode']
+# The pinned fdroid build --test places the finished unsigned APK in tmp/.
+unsigned = Path('tmp') / common.get_release_apk_filename(app_id, code)
+reference = '/reference.apk'
+for apk in (Path(reference), unsigned):
+    if not apk.is_file():
+        raise SystemExit(f'Missing APK for reproducibility check: {apk}')
+
+apksigner = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0/apksigner'
+if not os.access(apksigner, os.X_OK):
+    raise SystemExit(f'Missing executable APK verifier: {apksigner}')
+common.read_config()['apksigner'] = str(apksigner)
+if common.apkfile_is_v1_signed_only(reference):
+    raise SystemExit('F-Droid requires a v2+ signature on the reference APK')
+
+# Same verifier as fdroid build's Binaries path, with no pre-comparison normalization.
+with tempfile.TemporaryDirectory() as scratch:
+    error = common.verify_apks(reference, str(unsigned), scratch)
+if error is not None:
+    raise SystemExit(f'F-Droid reproducibility check failed:\n{error}')
+print(f'F-Droid verified reproducibility of {unsigned}')
+PY
